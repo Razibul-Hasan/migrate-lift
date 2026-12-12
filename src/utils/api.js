@@ -1,5 +1,21 @@
 const cfg = ( typeof window !== 'undefined' && window.migrateLift ) || {};
 
+/**
+ * Builds the Error thrown for a failed REST call, keeping the WP_Error code and HTTP status
+ * so the UI can explain it (see friendlyError.js).
+ *
+ * @param {Response|{status: number}} res      Fetch response.
+ * @param {Object|null}               json     Decoded body.
+ * @param {string}                    fallback Message when the body has none.
+ * @return {Error} Error with `code` and `status`.
+ */
+export function restError( res, json, fallback ) {
+	const err = new Error( ( json && json.message ) || fallback );
+	err.code = ( json && json.code ) || '';
+	err.status = ( res && res.status ) || 0;
+	return err;
+}
+
 export class RetryError extends Error {}
 
 export const sleep = ( ms ) => new Promise( ( resolve ) => setTimeout( resolve, ms ) );
@@ -362,7 +378,7 @@ export async function getCompressionSettings() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed fetching compression settings.' );
+		throw restError( res, json, 'Failed fetching compression settings.' );
 	}
 	return json.data;
 }
@@ -382,7 +398,7 @@ export async function saveCompressionSettings( settings ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed saving compression settings.' );
+		throw restError( res, json, 'Failed saving compression settings.' );
 	}
 	return json.data;
 }
@@ -399,7 +415,7 @@ export async function fetchArchives() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to fetch archives.' );
+		throw restError( res, json, 'Failed to fetch archives.' );
 	}
 	return json.data || [];
 }
@@ -418,7 +434,7 @@ export async function fetchArchiveDetails( fileName ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to fetch archive details.' );
+		throw restError( res, json, 'Failed to fetch archive details.' );
 	}
 	return json.data;
 }
@@ -440,7 +456,7 @@ export async function verifyBackup( fileName ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Verification request failed.' );
+		throw restError( res, json, 'Verification request failed.' );
 	}
 	return json.data;
 }
@@ -460,7 +476,7 @@ export async function deleteArchive( fileName ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to delete archive.' );
+		throw restError( res, json, 'Failed to delete archive.' );
 	}
 	return json.data;
 }
@@ -502,7 +518,7 @@ export async function pauseJob( jobId ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Could not pause job.' );
+		throw restError( res, json, 'Could not pause job.' );
 	}
 	return json.data;
 }
@@ -520,7 +536,7 @@ export async function resumeJob( jobId ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Could not resume job.' );
+		throw restError( res, json, 'Could not resume job.' );
 	}
 	return json.data;
 }
@@ -538,7 +554,7 @@ export async function cancelJob( jobId ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Could not cancel job.' );
+		throw restError( res, json, 'Could not cancel job.' );
 	}
 	return json.data;
 }
@@ -555,7 +571,7 @@ export async function getScheduleSettings() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed fetching schedule settings.' );
+		throw restError( res, json, 'Failed fetching schedule settings.' );
 	}
 	return json.data;
 }
@@ -577,7 +593,7 @@ export async function saveScheduleSettings( settings ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed saving schedule settings.' );
+		throw restError( res, json, 'Failed saving schedule settings.' );
 	}
 	return json.data;
 }
@@ -595,7 +611,7 @@ export async function runScheduleNow() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to trigger scheduled backup.' );
+		throw restError( res, json, 'Failed to trigger scheduled backup.' );
 	}
 	return json.data;
 }
@@ -612,7 +628,7 @@ export async function fetchImportStaging() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to fetch staging directory info.' );
+		throw restError( res, json, 'Failed to fetch staging directory info.' );
 	}
 	return json.data;
 }
@@ -631,7 +647,7 @@ export async function rescanImportStaging() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to scan staging directory.' );
+		throw restError( res, json, 'Failed to scan staging directory.' );
 	}
 	return json.data;
 }
@@ -653,7 +669,7 @@ export async function verifyStagedArchive( fileName ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to verify and import staged archive.' );
+		throw restError( res, json, 'Failed to verify and import staged archive.' );
 	}
 	return json.data;
 }
@@ -691,7 +707,7 @@ export async function refreshExposureCheck() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to verify storage exposure.' );
+		throw restError( res, json, 'Failed to verify storage exposure.' );
 	}
 	return json.data;
 }
@@ -713,7 +729,7 @@ export async function runRestorePreflight( fileName ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Preflight inspection failed.' );
+		throw restError( res, json, 'Preflight inspection failed.' );
 	}
 	return json.data;
 }
@@ -735,7 +751,7 @@ export async function fetchRestoreDryRun( fileName ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to generate dry run report.' );
+		throw restError( res, json, 'Failed to generate dry run report.' );
 	}
 	return json.data;
 }
@@ -778,7 +794,7 @@ async function runCheckpoint( route, body, onProgress ) {
 		} );
 		const json = await res.json();
 		if ( ! res.ok || ! json.success ) {
-			throw new Error( json.message || 'Failed to create recovery checkpoint.' );
+			throw restError( res, json, 'Failed to create recovery checkpoint.' );
 		}
 		const step = json.data;
 		jobId = step.job_id;
@@ -804,7 +820,7 @@ export async function fetchRecoveryStatus() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to fetch recovery status.' );
+		throw restError( res, json, 'Failed to fetch recovery status.' );
 	}
 	return json.data;
 }
@@ -834,7 +850,7 @@ export async function fetchRestoreDiffPreview( fileName, fileMode = 'overwrite_m
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to generate diff preview.' );
+		throw restError( res, json, 'Failed to generate diff preview.' );
 	}
 	return json;
 }
@@ -867,7 +883,7 @@ export async function executeRestoreWizard( fileName, confirmHost, options = {} 
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Restore execution check failed.' );
+		throw restError( res, json, 'Restore execution check failed.' );
 	}
 	return json;
 }
@@ -886,7 +902,7 @@ export async function generatePairingToken() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok ) {
-		throw new Error( json.message || 'Failed to generate pairing token.' );
+		throw restError( res, json, 'Failed to generate pairing token.' );
 	}
 	return json;
 }
@@ -908,7 +924,7 @@ export async function connectSite( pairingKey ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to connect to destination site.' );
+		throw restError( res, json, 'Failed to connect to destination site.' );
 	}
 	return json;
 }
@@ -925,7 +941,7 @@ export async function fetchPairingStatus() {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to fetch paired sites.' );
+		throw restError( res, json, 'Failed to fetch paired sites.' );
 	}
 	return json.paired_sites || [];
 }
@@ -947,7 +963,7 @@ export async function revokePairing( pairId ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to revoke pairing.' );
+		throw restError( res, json, 'Failed to revoke pairing.' );
 	}
 	return json;
 }
@@ -969,7 +985,7 @@ export async function verifyPairing( pairId ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.connected ) {
-		throw new Error( json.message || 'Connection check failed.' );
+		throw restError( res, json, 'Connection check failed.' );
 	}
 	return json;
 }
@@ -992,7 +1008,7 @@ export async function startDirectTransfer( pairId, archive ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to start direct transfer.' );
+		throw restError( res, json, 'Failed to start direct transfer.' );
 	}
 	return json;
 }
@@ -1014,7 +1030,7 @@ export async function stepDirectTransfer( jobId ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Transfer step failed.' );
+		throw restError( res, json, 'Transfer step failed.' );
 	}
 	return json.data;
 }
@@ -1033,7 +1049,7 @@ export async function fetchTransferStatus( jobId ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to fetch transfer status.' );
+		throw restError( res, json, 'Failed to fetch transfer status.' );
 	}
 	return json.job;
 }
@@ -1055,7 +1071,7 @@ export async function cancelTransfer( jobId ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to cancel transfer.' );
+		throw restError( res, json, 'Failed to cancel transfer.' );
 	}
 	return json;
 }
@@ -1078,7 +1094,7 @@ export async function fetchRemotePreflight( pairId, fileName ) {
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Remote preflight check failed.' );
+		throw restError( res, json, 'Remote preflight check failed.' );
 	}
 	return json.preflight || json;
 }
@@ -1110,7 +1126,7 @@ export async function fetchRemoteDiff( pairId, fileName, fileMode = 'overwrite_m
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Failed to generate remote diff preview.' );
+		throw restError( res, json, 'Failed to generate remote diff preview.' );
 	}
 	return json;
 }
@@ -1144,7 +1160,7 @@ export async function executeRemoteApply( pairId, fileName, confirmHost, options
 	} );
 	const json = await res.json();
 	if ( ! res.ok || ! json.success ) {
-		throw new Error( json.message || 'Remote migration restore failed.' );
+		throw restError( res, json, 'Remote migration restore failed.' );
 	}
 	return json;
 }
