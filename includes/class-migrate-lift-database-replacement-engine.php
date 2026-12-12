@@ -600,13 +600,10 @@ class Migrate_Lift_Database_Replacement_Engine {
 				migrate_lift_q( 'DROP TABLE IF EXISTS %i', array( $old_table ) );
 			}
 
-			// Drop caches
-			if ( function_exists( 'wp_cache_flush' ) ) {
-				wp_cache_flush();
-			}
-			if ( function_exists( 'opcache_reset' ) ) {
-				@opcache_reset();
-			}
+			// Drop cached rows of the old tables. The full cache-plugin purge runs once the
+			// whole restore has finished (migrate_lift_rest_restore_execute).
+			Migrate_Lift_Cache_Compat::purge_object_cache();
+			Migrate_Lift_Cache_Compat::purge_opcache();
 
 			self::disable_maintenance_mode();
 			return $swapped;

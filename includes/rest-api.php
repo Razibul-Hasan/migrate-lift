@@ -2405,10 +2405,21 @@ function migrate_lift_rest_restore_execute( $request ) {
 				'tables_swapped' => 0,
 			);
 
+		// Purge page, minify, object and CDN caches now, and again on the next request when the
+		// restored site's own cache plugins are loaded. Never fails the restore.
+		$caches_cleared = array();
+		try {
+			$caches_cleared = Migrate_Lift_Cache_Compat::purge_all();
+			Migrate_Lift_Cache_Compat::schedule_deferred_purge();
+		} catch ( Throwable $cache_error ) {
+			unset( $cache_error );
+		}
+
 		return rest_ensure_response(
 			array(
 				'success'        => true,
 				'status'         => 'completed',
+				'caches_cleared' => $caches_cleared,
 				'locked'         => false,
 				'message'        => __( 'Restoration successfully executed. Site files and database tables have been replaced.', 'migrate-lift' ),
 				'file_results'   => $file_results,

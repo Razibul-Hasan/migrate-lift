@@ -662,9 +662,10 @@ function migrate_lift_import_swap( $s ) {
 	try {
 		wp_mkdir_p( $trash . '/plugins' );
 
-		// 1. Old wp-content out (except this plugin and its storage).
+		// 1. Old wp-content out (except this plugin, its storage, and this server's cache
+		// drop-ins and generated cache configs, which belong to the server, not the site).
 		foreach ( migrate_lift_ls( $content ) as $item ) {
-			if ( MIGRATE_LIFT_STORE === $item ) {
+			if ( MIGRATE_LIFT_STORE === $item || Migrate_Lift_Cache_Compat::is_server_specific( $item ) ) {
 				continue;
 			}
 			if ( 'plugins' === $item && is_dir( "$content/plugins" ) ) {
@@ -678,9 +679,9 @@ function migrate_lift_import_swap( $s ) {
 			$move( "$content/$item", "$trash/$item" );
 		}
 
-		// 2. New wp-content in.
+		// 2. New wp-content in (the old server's cache drop-ins and configs stay behind).
 		foreach ( migrate_lift_ls( $new ) as $item ) {
-			if ( MIGRATE_LIFT_STORE === $item ) {
+			if ( MIGRATE_LIFT_STORE === $item || Migrate_Lift_Cache_Compat::is_server_specific( $item ) ) {
 				continue;
 			}
 			if ( 'plugins' === $item ) {
@@ -718,19 +719,11 @@ function migrate_lift_import_swap( $s ) {
 		throw $e;
 	}
 
-	// 4. Drop caches that still hold the old site. The new site is already live, so a failing
-	// purge (the old cache plugin's code is still loaded in this request) must not stop the import.
-	try {
-		wp_cache_flush();
-		if ( function_exists( 'opcache_reset' ) ) {
-			@opcache_reset(); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		}
-		if ( function_exists( 'sg_cachepress_purge_everything' ) ) {
-			@sg_cachepress_purge_everything(); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		}
-	} catch ( Throwable $e ) {
-		unset( $e );
-	}
+	// 4. Drop caches that still hold the old site. purge_all() never throws: the new site is
+	// already live, and the old cache plugin's code is still loaded in this request. The cleanup
+	// step and the deferred purge clear caches again with the new site's plugins.
+	Migrate_Lift_Cache_Compat::purge_all();
+	Migrate_Lift_Cache_Compat::schedule_deferred_purge();
 }
 
 /**
@@ -755,6 +748,8 @@ function migrate_lift_cleanup_step( $token ) {
 	if ( $s['delete_after'] && is_file( migrate_lift_dir( $s['file'] ) ) ) {
 		wp_delete_file( migrate_lift_dir( $s['file'] ) );
 	}
+	// This request runs with the imported site's plugins, so their caches are the ones purged.
+	Migrate_Lift_Cache_Compat::purge_all();
 	migrate_lift_state_delete( 'import' );
 
 	return migrate_lift_progress( 100, 'Old files and tables deleted.', array( 'done' => true ) );

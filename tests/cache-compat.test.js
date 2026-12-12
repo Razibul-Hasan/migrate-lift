@@ -129,3 +129,59 @@ test( 'nocache_defines_donotcachepage', { skip }, () => {
 	assert.equal( r.defined, true );
 	assert.equal( r.calls[ 'action:litespeed_control_set_nocache' ], 1 );
 } );
+
+// ---- Task 2: restore paths ----
+
+const fs = require( 'node:fs' );
+const path = require( 'node:path' );
+const read = ( rel ) => fs.readFileSync( path.join( __dirname, '..', rel ), 'utf-8' );
+
+/** Source of a PHP function, from its declaration to the next top-level function. */
+function phpFunction( source, name ) {
+	const start = source.indexOf( `function ${ name }(` );
+	assert.ok( start >= 0, `${ name } exists` );
+	const next = source.indexOf( '\nfunction ', start + 10 );
+	return source.slice( start, next < 0 ? undefined : next );
+}
+
+test( 'drop_ins_protected: restores never overwrite or delete server cache files', { skip }, () => {
+	const r = runPhp( php, PRELUDE + REQUIRE + `
+		function plugin_basename( $f ) { return 'migrate-lift/migrate-lift.php'; }
+		require '${ pluginPath( 'includes/class-migrate-lift-file-replacement-engine.php' ) }';
+		$out = array();
+		foreach ( array( 'wp-content/object-cache.php', 'wp-content/advanced-cache.php', 'wp-content/db.php', 'wp-content/wp-rocket-config/a.php', 'wp-content/plugins/akismet/akismet.php', 'wp-content/uploads/object-cache.php' ) as $p ) {
+			$out[ $p ] = Migrate_Lift_File_Replacement_Engine::is_protected_path( $p );
+		}
+		echo json_encode( $out );
+	` );
+	assert.equal( r[ 'wp-content/object-cache.php' ], true );
+	assert.equal( r[ 'wp-content/advanced-cache.php' ], true );
+	assert.equal( r[ 'wp-content/db.php' ], true );
+	assert.equal( r[ 'wp-content/wp-rocket-config/a.php' ], true );
+	assert.equal( r[ 'wp-content/plugins/akismet/akismet.php' ], false );
+	assert.equal( r[ 'wp-content/uploads/object-cache.php' ], false );
+} );
+
+test( 'restore_execute_reports_caches: restore and remote apply purge and report caches', () => {
+	const body = phpFunction( read( 'includes/rest-api.php' ), 'migrate_lift_rest_restore_execute' );
+	assert.ok( body.includes( 'Migrate_Lift_Cache_Compat::purge_all()' ) );
+	assert.ok( body.includes( 'Migrate_Lift_Cache_Compat::schedule_deferred_purge()' ) );
+	assert.ok( body.includes( "'caches_cleared'" ) );
+} );
+
+test( 'no_inline_flush_left: restore paths use the cache layer', () => {
+	for ( const rel of [ 'includes/class-migrate-lift-database-replacement-engine.php', 'includes/import.php' ] ) {
+		const src = read( rel );
+		assert.ok( ! src.includes( 'sg_cachepress_purge_everything' ), `${ rel } has no direct SiteGround call` );
+		assert.ok( ! /^\s*wp_cache_flush\(\);/m.test( src ), `${ rel } has no bare wp_cache_flush()` );
+	}
+	assert.ok( read( 'includes/class-migrate-lift-database-replacement-engine.php' ).includes( 'Migrate_Lift_Cache_Compat::purge_object_cache()' ), 'table cutover flushes the object cache' );
+	assert.ok( phpFunction( read( 'includes/import.php' ), 'migrate_lift_import_swap' ).includes( 'Migrate_Lift_Cache_Compat::purge_all()' ), 'legacy swap purges' );
+	const cleanup = phpFunction( read( 'includes/import.php' ), 'migrate_lift_cleanup_step' );
+	assert.ok( cleanup.includes( 'Migrate_Lift_Cache_Compat::purge_all()' ), 'cleanup step purges with the new site loaded' );
+} );
+
+test( 'legacy_swap_skips_server_specific: full import keeps the destination cache files', () => {
+	const body = phpFunction( read( 'includes/import.php' ), 'migrate_lift_import_swap' );
+	assert.ok( body.includes( 'Migrate_Lift_Cache_Compat::is_server_specific' ) );
+} );

@@ -98,7 +98,12 @@ class Migrate_Lift_File_Replacement_Engine {
 			return true;
 		}
 
-		// 6. Dot files and VCS inside wp-content
+		// 6. Server-specific cache drop-ins and generated cache configs stay as they are here.
+		if ( class_exists( 'Migrate_Lift_Cache_Compat' ) && Migrate_Lift_Cache_Compat::is_server_specific( $sub ) ) {
+			return true;
+		}
+
+		// 7. Dot files and VCS inside wp-content
 		if ( preg_match( '#(^|/)\.(git|svn|hg|env|htaccess|user\.ini)#i', $sub ) ) {
 			return true;
 		}
