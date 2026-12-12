@@ -147,6 +147,7 @@ function migrate_lift_render_page() {
  */
 function migrate_lift_ajax( $callback, $public = false ) {
 	ob_start(); // Stray notices would break the JSON.
+	Migrate_Lift_Cache_Compat::send_nocache();
 	try {
 		if ( ! $public ) {
 			$valid_nonce = check_ajax_referer( 'migrate_lift_nonce', '_ajax_nonce', false );

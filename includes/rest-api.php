@@ -985,6 +985,22 @@ function migrate_lift_register_rest_routes() {
 add_action( 'rest_api_init', 'migrate_lift_register_rest_routes' );
 
 /**
+ * Keeps MigrateLift REST responses (job progress, pairing, transfers) out of page caches and CDNs.
+ *
+ * @param mixed           $result  Response to replace the requested version with.
+ * @param WP_REST_Server  $server  Server instance.
+ * @param WP_REST_Request $request Request.
+ * @return mixed Unchanged $result.
+ */
+function migrate_lift_rest_nocache( $result, $server, $request ) {
+	if ( 0 === strpos( (string) $request->get_route(), '/migrate-lift/v1/' ) ) {
+		Migrate_Lift_Cache_Compat::send_nocache();
+	}
+	return $result;
+}
+add_filter( 'rest_pre_dispatch', 'migrate_lift_rest_nocache', 10, 3 );
+
+/**
  * Returns read-only plugin and environment health information in non-sensitive aggregate form.
  *
  * @param WP_REST_Request $request Request.

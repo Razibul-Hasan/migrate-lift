@@ -185,3 +185,42 @@ test( 'legacy_swap_skips_server_specific: full import keeps the destination cach
 	const body = phpFunction( read( 'includes/import.php' ), 'migrate_lift_import_swap' );
 	assert.ok( body.includes( 'Migrate_Lift_Cache_Compat::is_server_specific' ) );
 } );
+
+// ---- Task 3: export exclusions and no-cache responses ----
+
+const GENERATED_CACHE_DIRS = [ 'wp-rocket-config', 'breeze-config', 'et-cache', 'wphb-cache', 'wphb-logs', 'endurance-page-cache' ];
+
+test( 'export_excludes_generated_cache_dirs', { skip }, () => {
+	const r = runPhp( php, PRELUDE + `
+		define( 'MIGRATE_LIFT_STORE', 'migrate-lift-files' );
+		require '${ pluginPath( 'includes/export.php' ) }';
+		$out = array();
+		foreach ( ${ JSON.stringify( [ ...GENERATED_CACHE_DIRS, 'wp-rocket-config/example.com.php', 'plugins/wp-rocket/wp-rocket.php', 'uploads/2026/12/a.jpg' ] ) } as $p ) {
+			$out[ $p ] = migrate_lift_is_excluded( $p );
+		}
+		echo json_encode( $out );
+	` );
+	for ( const p of [ ...GENERATED_CACHE_DIRS, 'wp-rocket-config/example.com.php' ] ) {
+		assert.equal( r[ p ], true, `${ p } excluded` );
+	}
+	assert.equal( r[ 'plugins/wp-rocket/wp-rocket.php' ], false );
+	assert.equal( r[ 'uploads/2026/12/a.jpg' ], false );
+} );
+
+test( 'compression_and_backup_lists_match the export exclusions', () => {
+	const compression = read( 'includes/class-migrate-lift-compression.php' );
+	const rulesStart = compression.indexOf( 'DEFAULT_CACHE_RULES' );
+	const rules = compression.slice( rulesStart, compression.indexOf( ');', rulesStart ) );
+	const backup = read( 'includes/class-migrate-lift-backup-engine.php' );
+	const listStart = backup.indexOf( "'migrate_lift_exclude'" );
+	const list = backup.slice( listStart, backup.indexOf( ');', listStart ) );
+	for ( const dir of GENERATED_CACHE_DIRS ) {
+		assert.ok( rules.includes( `'${ dir }'` ), `DEFAULT_CACHE_RULES has ${ dir }` );
+		assert.ok( list.includes( `'${ dir }'` ), `backup engine excludes ${ dir }` );
+	}
+} );
+
+test( 'rest_and_ajax_send_nocache', () => {
+	assert.ok( read( 'includes/rest-api.php' ).includes( 'Migrate_Lift_Cache_Compat::send_nocache()' ) );
+	assert.ok( phpFunction( read( 'includes/admin.php' ), 'migrate_lift_ajax' ).includes( 'Migrate_Lift_Cache_Compat::send_nocache()' ) );
+} );
