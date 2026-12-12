@@ -24,7 +24,6 @@ import Skeleton from '../components/common/Skeleton';
 import ProgressBar from '../components/common/ProgressBar';
 import {
 	IconBackup,
-	IconClock,
 	IconMigrate,
 	IconImport,
 	IconPlus,
@@ -106,30 +105,24 @@ export default function DashboardView( {
 	const isProtected = !! kpis.lastBackup;
 	const isScheduleOn = !! protectionSettings.scheduleEnabled;
 
-	const quickActions = [
+	const startActions = [
 		{
 			route: 'backups',
 			icon: <IconBackup />,
-			title: __( 'Create a backup', 'migrate-lift' ),
-			desc: __( 'Database and wp-content in one archive', 'migrate-lift' ),
-		},
-		{
-			route: 'import',
-			icon: <IconImport />,
-			title: __( 'Import or restore', 'migrate-lift' ),
-			desc: __( 'Upload an archive or roll back', 'migrate-lift' ),
-		},
-		{
-			route: 'schedule',
-			icon: <IconClock />,
-			title: __( 'Automate backups', 'migrate-lift' ),
-			desc: __( 'Daily backups with retention', 'migrate-lift' ),
+			title: __( 'Back up now', 'migrate-lift' ),
+			desc: __( 'Save your database and files in one archive.', 'migrate-lift' ),
 		},
 		{
 			route: 'migrate',
 			icon: <IconMigrate />,
-			title: __( 'Migrate site', 'migrate-lift' ),
-			desc: __( 'Server-to-server transfer', 'migrate-lift' ),
+			title: __( 'Move this site', 'migrate-lift' ),
+			desc: __( 'Send this site to another server or domain.', 'migrate-lift' ),
+		},
+		{
+			route: 'import',
+			icon: <IconImport />,
+			title: __( 'Restore a backup', 'migrate-lift' ),
+			desc: __( 'Upload an archive or roll back to an earlier one.', 'migrate-lift' ),
 		},
 	];
 
@@ -199,27 +192,26 @@ export default function DashboardView( {
 						</span>
 					</span>
 				}
-				actions={
-					<>
-						<button
-							type="button"
-							className="ml-btn"
-							onClick={ () => onNavigate( 'import' ) }
-						>
-							<IconImport />
-							<span>{ __( 'Import', 'migrate-lift' ) }</span>
-						</button>
-						<button
-							type="button"
-							className="ml-btn primary"
-							onClick={ () => onNavigate( 'backups' ) }
-						>
-							<IconPlus />
-							<span>{ __( 'Create backup', 'migrate-lift' ) }</span>
-						</button>
-					</>
-				}
 			/>
+
+			{ /* Start actions: the three things people come here to do. */ }
+			<div className="ml-start-actions">
+				{ startActions.map( ( action ) => (
+					<button
+						key={ action.route }
+						type="button"
+						className="ml-start-card"
+						onClick={ () => onNavigate( action.route ) }
+					>
+						<span className="ml-start-card-icon" aria-hidden="true">{ action.icon }</span>
+						<span className="ml-start-card-text">
+							<strong>{ action.title }</strong>
+							<span>{ action.desc }</span>
+						</span>
+						<IconArrowRight className="ml-start-card-arrow" />
+					</button>
+				) ) }
+			</div>
 
 			{ /* 2. Stats strip */ }
 			<div className="ml-metric-grid" aria-label={ __( 'Key site protection metrics', 'migrate-lift' ) }>
@@ -428,29 +420,6 @@ export default function DashboardView( {
 							</button>
 						</SectionCard>
 					) }
-
-					{ /* Quick Actions */ }
-					<SectionCard title={ __( 'Quick actions', 'migrate-lift' ) } noPadding>
-						<ul className="ml-action-list">
-							{ quickActions.map( ( action ) => (
-								<li key={ action.route }>
-									<button
-										type="button"
-										className="ml-action-row"
-										onClick={ () => onNavigate( action.route ) }
-									>
-										<span className="ml-action-row-icon" aria-hidden="true">{ action.icon }</span>
-										<span className="ml-action-row-text">
-											<strong>{ action.title }</strong>
-											<span>{ action.desc }</span>
-										</span>
-										{ action.badge && <span className="ml-nav-badge-soon">{ action.badge }</span> }
-										<IconChevronRight className="ml-action-row-chevron" />
-									</button>
-								</li>
-							) ) }
-						</ul>
-					</SectionCard>
 
 					{ /* Protection summary */ }
 					<SectionCard

@@ -2877,3 +2877,105 @@
 	border-top: 1px solid var(--ml-line);
 	scroll-margin-top: 48px;
 }
+
+/* ==========================================================================
+   Overview start actions
+   ========================================================================== */
+.ml-start-actions {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px;
+	margin-bottom: 24px;
+}
+
+.ml-start-card {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	width: 100%;
+	margin: 0;
+	padding: 18px 20px;
+	border: 1px solid var(--ml-line);
+	border-radius: var(--ml-radius-lg);
+	background: var(--ml-paper);
+	box-shadow: var(--ml-shadow-sm);
+	font-family: inherit;
+	text-align: left;
+	color: var(--ml-ink);
+	cursor: pointer;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.ml-start-card:hover {
+	border-color: var(--ml-blue);
+	box-shadow: var(--ml-shadow-md);
+	transform: translateY(-1px);
+}
+
+.ml-start-card:focus-visible {
+	outline: 2px solid var(--ml-blue);
+	outline-offset: 2px;
+}
+
+.ml-start-card-icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: 42px;
+	height: 42px;
+	border-radius: var(--ml-radius-md);
+	background: var(--ml-blue-soft);
+	color: var(--ml-blue);
+}
+
+.ml-start-card-icon svg {
+	width: 20px;
+	height: 20px;
+}
+
+.ml-start-card-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.ml-start-card-text strong {
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.ml-start-card-text span {
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--ml-muted);
+}
+
+.ml-start-card-arrow {
+	flex: 0 0 auto;
+	width: 16px;
+	height: 16px;
+	color: var(--ml-muted);
+}
+
+.ml-start-card:hover .ml-start-card-arrow {
+	color: var(--ml-blue);
+}
+
+@media (max-width: 960px) {
+	.ml-start-actions {
+		grid-template-columns: 1fr;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ml-start-card {
+		transition: none;
+	}
+
+	.ml-start-card:hover {
+		transform: none;
+	}
+}
