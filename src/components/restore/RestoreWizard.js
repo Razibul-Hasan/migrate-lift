@@ -26,6 +26,8 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import StatusPill from '../common/StatusPill';
 import InlineNotice from '../common/InlineNotice';
+import ErrorBody from '../common/ErrorBody';
+import AfterRestore from '../common/AfterRestore';
 import {
 	IconCheck,
 	IconAlertTriangle,
@@ -136,7 +138,7 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 			setVerificationReport( res.report || res );
 			setCurrentStep( 2 );
 		} catch ( err ) {
-			setVerifyError( err.message || __( 'Archive verification failed.', 'migrate-lift' ) );
+			setVerifyError( err?.message ? err : __( 'Archive verification failed.', 'migrate-lift' ) );
 		} finally {
 			setVerifying( false );
 		}
@@ -153,7 +155,7 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 			setPreflightReport( res );
 			setCurrentStep( 3 );
 		} catch ( err ) {
-			setPreflightError( err.message || __( 'Preflight inspection failed.', 'migrate-lift' ) );
+			setPreflightError( err?.message ? err : __( 'Preflight inspection failed.', 'migrate-lift' ) );
 		} finally {
 			setRunningPreflight( false );
 		}
@@ -169,7 +171,7 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 			const res = await fetchRestoreDiffPreview( fileName, fMode, dMode );
 			setDiffPreview( res );
 		} catch ( err ) {
-			setDiffError( err.message || __( 'Could not generate diff preview.', 'migrate-lift' ) );
+			setDiffError( err?.message ? err : __( 'Could not generate diff preview.', 'migrate-lift' ) );
 		} finally {
 			setLoadingDiff( false );
 		}
@@ -227,7 +229,7 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 			// Advance to Step 7
 			setCurrentStep( 7 );
 		} catch ( err ) {
-			setExecutionError( err.message || __( 'Restoration failed. Check the activity log for details.', 'migrate-lift' ) );
+			setExecutionError( err?.message ? err : __( 'Restoration failed. Check the activity log for details.', 'migrate-lift' ) );
 		} finally {
 			setExecutingRestore( false );
 		}
@@ -378,7 +380,7 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 					<CardBody className="migrate-lift-card-body">
 						{ verifyError && (
 							<Notice status="error" isDismissible={ false } style={ { marginBottom: '16px' } }>
-								{ verifyError }
+								<ErrorBody error={ verifyError } />
 							</Notice>
 						) }
 
@@ -454,6 +456,13 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 						</div>
 					</CardHeader>
 					<CardBody className="migrate-lift-card-body">
+						{ /* The checks could not run at all */ }
+						{ preflightError && (
+							<Notice status="error" isDismissible onDismiss={ () => setPreflightError( null ) } style={ { marginBottom: '20px' } }>
+								<ErrorBody error={ preflightError } />
+							</Notice>
+						) }
+
 						{ /* Blockers Alert */ }
 						{ preflightReport?.blockers?.length > 0 && (
 							<Notice status="error" isDismissible={ false } style={ { marginBottom: '20px' } }>
@@ -550,7 +559,7 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 					<CardBody className="migrate-lift-card-body">
 						{ diffError && (
 							<Notice status="error" isDismissible onDismiss={ () => setDiffError( null ) } style={ { marginBottom: '16px' } }>
-								{ diffError }
+								<ErrorBody error={ diffError } />
 							</Notice>
 						) }
 
@@ -772,7 +781,7 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 
 						{ executionError && (
 							<Notice status="error" isDismissible onDismiss={ () => setExecutionError( null ) } style={ { marginBottom: '16px' } }>
-								{ executionError }
+								<ErrorBody error={ executionError } />
 							</Notice>
 						) }
 
@@ -882,6 +891,8 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 								{ __( 'Session Cutover: Database users have been updated from the archive. If your credentials differ, please log in using the administrator account from the restored archive.', 'migrate-lift' ) }
 							</Notice>
 						) }
+
+						<AfterRestore result={ executionResults } />
 
 						<div style={ { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '24px' } }>
 							<Button

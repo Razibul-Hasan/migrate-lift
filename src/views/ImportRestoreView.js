@@ -22,6 +22,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import PageHeader from '../components/common/PageHeader';
 import InlineNotice from '../components/common/InlineNotice';
+import ErrorBody from '../components/common/ErrorBody';
 import StatusPill from '../components/common/StatusPill';
 import RestoreWizard from '../components/restore/RestoreWizard';
 import {
@@ -94,7 +95,7 @@ const ImportRestoreView = forwardRef( function ImportRestoreView(
 				setStagedArchives( data.archives || [] );
 			}
 		} catch ( err ) {
-			setStagingError( err.message || __( 'Could not read staging directory.', 'migrate-lift' ) );
+			setStagingError( err?.message ? err : __( 'Could not read staging directory.', 'migrate-lift' ) );
 		} finally {
 			setStagingLoading( false );
 		}
@@ -186,7 +187,7 @@ const ImportRestoreView = forwardRef( function ImportRestoreView(
 			}
 		} catch ( err ) {
 			if ( ! uploadControllerRef.current.cancelled ) {
-				setUploadError( err.message || __( 'Upload failed.', 'migrate-lift' ) );
+				setUploadError( err?.message ? err : __( 'Upload failed.', 'migrate-lift' ) );
 			}
 		} finally {
 			setUploading( false );
@@ -257,7 +258,7 @@ const ImportRestoreView = forwardRef( function ImportRestoreView(
 				onImportSuccess();
 			}
 		} catch ( err ) {
-			setStagingError( err.message || __( 'Archive verification failed.', 'migrate-lift' ) );
+			setStagingError( err?.message ? err : __( 'Archive verification failed.', 'migrate-lift' ) );
 		} finally {
 			setVerifyingFile( null );
 		}
@@ -334,7 +335,7 @@ const ImportRestoreView = forwardRef( function ImportRestoreView(
 					<CardBody className="migrate-lift-card-body">
 						{ uploadError && (
 							<Notice status="error" isDismissible onDismiss={ () => setUploadError( null ) } style={ { marginBottom: '16px' } }>
-								{ uploadError }
+								<ErrorBody error={ uploadError } />
 							</Notice>
 						) }
 
@@ -523,7 +524,7 @@ const ImportRestoreView = forwardRef( function ImportRestoreView(
 					<CardBody className="migrate-lift-card-body">
 						{ stagingError && (
 							<Notice status="error" isDismissible onDismiss={ () => setStagingError( null ) } style={ { marginBottom: '16px' } }>
-								{ stagingError }
+								<ErrorBody error={ stagingError } />
 							</Notice>
 						) }
 

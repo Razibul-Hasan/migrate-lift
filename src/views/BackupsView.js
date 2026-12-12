@@ -15,6 +15,7 @@ import PageHeader from '../components/common/PageHeader';
 import SectionCard from '../components/common/SectionCard';
 import EmptyState from '../components/common/EmptyState';
 import InlineNotice from '../components/common/InlineNotice';
+import ErrorBody from '../components/common/ErrorBody';
 import Skeleton from '../components/common/Skeleton';
 import {
 	IconBackup,
@@ -102,7 +103,7 @@ export default function BackupsView( {
 				refreshArchives( data );
 			}
 		} catch ( err ) {
-			setError( err.message || __( 'Could not load backup archives.', 'migrate-lift' ) );
+			setError( err?.message ? err : __( 'Could not load backup archives.', 'migrate-lift' ) );
 		} finally {
 			setIsLoading( false );
 		}
@@ -358,7 +359,7 @@ export default function BackupsView( {
 			{ error && (
 				<InlineNotice status="error" onDismiss={ () => setError( null ) }>
 					<div style={ { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 } }>
-						<span>{ error }</span>
+						<ErrorBody error={ error } />
 						<button type="button" className="ml-btn sm" onClick={ loadArchives }>
 							<IconRefresh style={ { width: 12, height: 12 } } />
 							<span>{ __( 'Retry', 'migrate-lift' ) }</span>

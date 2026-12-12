@@ -26,6 +26,8 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import StatusPill from '../common/StatusPill';
 import InlineNotice from '../common/InlineNotice';
+import ErrorBody from '../common/ErrorBody';
+import AfterRestore from '../common/AfterRestore';
 import ProgressBar from '../common/ProgressBar';
 import {
 	IconCheck,
@@ -273,7 +275,7 @@ export default function MigrationWizard( { onComplete } ) {
 			} catch ( _e ) {}
 			await loadPairedSites();
 		} catch ( err ) {
-			setConnectError( err.message || __( 'Failed to pair with destination site.', 'migrate-lift' ) );
+			setConnectError( err?.message ? err : __( 'Failed to pair with destination site.', 'migrate-lift' ) );
 		} finally {
 			setConnecting( false );
 		}
@@ -386,7 +388,7 @@ export default function MigrationWizard( { onComplete } ) {
 			} catch ( err ) {
 				setIsExportingFresh( false );
 				setIsTransferring( false );
-				setTransferError( err.message || __( 'Could not create the backup to transfer.', 'migrate-lift' ) );
+				setTransferError( err?.message ? err : __( 'Could not create the backup to transfer.', 'migrate-lift' ) );
 				return;
 			}
 			setIsExportingFresh( false );
@@ -403,7 +405,7 @@ export default function MigrationWizard( { onComplete } ) {
 			setTransferJobId( res.job_id );
 		} catch ( err ) {
 			setIsTransferring( false );
-			setTransferError( err.message || __( 'Failed to initiate direct transfer.', 'migrate-lift' ) );
+			setTransferError( err?.message ? err : __( 'Failed to initiate direct transfer.', 'migrate-lift' ) );
 		}
 	};
 
@@ -428,7 +430,7 @@ export default function MigrationWizard( { onComplete } ) {
 		try {
 			setDiffPreview( await fetchRemoteDiff( connectedSite.pair_id, selectedArchiveFile, fileMode, dbMode, [] ) );
 		} catch ( err ) {
-			setDiffError( err.message || __( 'Could not preview the changes on the destination.', 'migrate-lift' ) );
+			setDiffError( err?.message ? err : __( 'Could not preview the changes on the destination.', 'migrate-lift' ) );
 		} finally {
 			setLoadingDiff( false );
 		}
@@ -464,7 +466,7 @@ export default function MigrationWizard( { onComplete } ) {
 			setApplyPhase( __( 'Migration completed successfully!', 'migrate-lift' ) );
 			if ( onComplete ) onComplete( result );
 		} catch ( err ) {
-			setApplyError( err.message || __( 'Migration restore failed. Check the activity log on the destination site.', 'migrate-lift' ) );
+			setApplyError( err?.message ? err : __( 'Migration restore failed. Check the activity log on the destination site.', 'migrate-lift' ) );
 		} finally {
 			setExecutingApply( false );
 		}
@@ -611,7 +613,7 @@ export default function MigrationWizard( { onComplete } ) {
 							<div>
 								{ connectError && (
 									<Notice status="error" isDismissible={ false } style={ { marginBottom: '16px' } }>
-										{ connectError }
+										<ErrorBody error={ connectError } />
 									</Notice>
 								) }
 
@@ -957,7 +959,7 @@ export default function MigrationWizard( { onComplete } ) {
 					<CardBody className="migrate-lift-card-body" style={ { padding: '24px' } }>
 						{ transferError && (
 							<Notice status="error" isDismissible={ false } style={ { marginBottom: '16px' } }>
-								{ transferError }
+								<ErrorBody error={ transferError } />
 							</Notice>
 						) }
 
@@ -1084,7 +1086,7 @@ export default function MigrationWizard( { onComplete } ) {
 						{ /* Preservation & Search/Replace Options */ }
 						{ diffError && (
 							<Notice status="warning" isDismissible={ false } style={ { marginBottom: '16px' } }>
-								{ diffError }
+								<ErrorBody error={ diffError } />
 							</Notice>
 						) }
 
@@ -1208,7 +1210,7 @@ export default function MigrationWizard( { onComplete } ) {
 						) : applyError ? (
 							<div>
 								<Notice status="error" isDismissible={ false } style={ { marginBottom: '16px' } }>
-									{ applyError }
+									<ErrorBody error={ applyError } />
 								</Notice>
 								<Button variant="secondary" onClick={ () => setCurrentStep( 6 ) }>
 									{ __( 'Return to Confirmation', 'migrate-lift' ) }
@@ -1267,17 +1269,12 @@ export default function MigrationWizard( { onComplete } ) {
 									</div>
 								</div>
 
-								{ /* Post Migration Checklist */ }
-								<div style={ { border: '1px solid var(--ml-line)', borderRadius: 'var(--ml-radius-sm)', padding: '18px', marginBottom: '24px' } }>
-									<div style={ { fontWeight: 700, fontSize: '14px', marginBottom: '12px' } }>
-										{ __( 'Next Steps: Administrator Cutover Checklist', 'migrate-lift' ) }
-									</div>
-									<ul style={ { margin: 0, paddingLeft: '20px', lineHeight: 1.8, fontSize: '13px', color: 'var(--ml-ink-secondary)' } }>
-										<li>{ __( 'Log in to your destination WordPress admin and flush Permalinks (Settings → Permalinks → Save Changes).', 'migrate-lift' ) }</li>
-										<li>{ __( 'Purge any edge, server, or CDN caches (Cloudflare, Nginx, Redis, etc.) on the destination.', 'migrate-lift' ) }</li>
-										<li>{ __( 'Verify key front-end pages, widgets, media embeds, and contact forms.', 'migrate-lift' ) }</li>
-										<li>{ __( 'When switching live traffic, update DNS A/CNAME records to point to your new destination host.', 'migrate-lift' ) }</li>
-									</ul>
+								{ /* Caches cleared on the destination + next steps */ }
+								<div style={ { marginBottom: '24px' } }>
+									<AfterRestore
+										result={ applyResults }
+										extraSteps={ [ __( 'When you switch live traffic, point your domain’s DNS records at the new host.', 'migrate-lift' ) ] }
+									/>
 								</div>
 
 								<div style={ { display: 'flex', justifyContent: 'flex-end', gap: '12px' } }>
