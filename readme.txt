@@ -4,7 +4,7 @@ Tags: migration, backup, restore, migrate, clone
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -121,6 +121,16 @@ Deactivating keeps your backups and settings. Deleting the plugin removes its da
 5. Scheduled backup and retention settings.
 
 == Changelog ==
+
+= 1.1.0 =
+* Works with cache plugins: after a restore or migration MigrateLift clears WP Rocket, LiteSpeed Cache, W3 Total Cache, SiteGround Optimizer, Autoptimize, Cloudflare, WP Super Cache, WP Fastest Cache, Breeze, Cache Enabler, Hummingbird, Nginx Helper, Comet Cache, WP Engine and persistent object caches such as Redis, then clears them again on the next page load with the restored site's own plugins.
+* Restores keep the destination server's own cache drop-ins (advanced-cache.php, object-cache.php, db.php) and generated cache configs.
+* Exports skip more generated cache folders (WP Rocket config, Breeze config, Divi, Hummingbird, Endurance).
+* MigrateLift's own requests are never stored by page caches or CDNs.
+* Overview: three start actions (Back up now, Move this site, Restore a backup).
+* Fewer tabs: Schedule is now "Automatic backups" inside Backups.
+* Restore and migration success screens list the caches that were cleared and the next steps.
+* Errors explain what went wrong and what to do, with technical details on request.
 
 = 1.0.2 =
 * MigrateLift now appears as its own top-level menu in the WordPress admin.
