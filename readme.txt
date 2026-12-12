@@ -21,6 +21,7 @@ Migrate a WordPress site to a new host or domain. Back up, restore, clone, and s
 * Guided wizard with built-in checks before anything is changed
 * No separate cloud account needed for direct site-to-site transfers
 * URLs and paths are fixed for you, even in serialized data
+* Works with popular cache plugins: caches are cleared for you after a restore
 * Free and open source
 
 **Watch the video tutorial:**
@@ -36,15 +37,16 @@ https://www.youtube.com/watch?v=_j4BCOmvWJE
 * **Scheduled Backups:** Run daily automatic backups with WP-Cron and rolling retention.
 * **Large Backup Uploads:** Chunked uploads with resume support.
 * **Restore Safeguards:** Safety snapshot, staged file replacement, and database table swapping.
+* **Cache Plugin Compatibility:** After a restore or migration, caches are cleared automatically for WP Rocket, LiteSpeed Cache, W3 Total Cache, SiteGround Optimizer, Autoptimize, Cloudflare, WP Super Cache, WP Fastest Cache, Breeze, Cache Enabler, Hummingbird, Nginx Helper, Comet Cache, WP Engine and object caches such as Redis.
 * **Secure Transfers:** Single-use pairing keys, HMAC-SHA256 signing, replay and SSRF protection, and SHA-256 integrity checks.
 
 = How to Migrate a WordPress Site =
 
 1. Install and activate MigrateLift on both sites.
-2. Open **Tools > MigrateLift**.
-3. Choose **Export** to download an archive, or **Migrate** for a direct transfer.
-4. On the destination site, use **Import** and upload the archive.
-5. Review the checks, confirm the restore, then test your pages, links, and media.
+2. Open **MigrateLift** in the WordPress admin menu.
+3. Choose **Back up now** to create and download an archive, or **Move this site** for a direct site-to-site transfer.
+4. On the destination site, open the **Restore** tab and upload the archive.
+5. Review the checks, confirm the restore, then follow the next steps shown on screen to check your pages, links, and media.
 
 = Use Cases =
 
@@ -67,8 +69,8 @@ The admin screens are built with `@wordpress/scripts`. The source is in the `src
 
 1. Upload the `migrate-lift` folder to `/wp-content/plugins/`, or install it from **Plugins > Add New**.
 2. Activate **MigrateLift**.
-3. Open **Tools > MigrateLift** and choose **Export**, **Import**, or **Migrate**.
-4. For automatic backups, set the schedule and retention in the MigrateLift settings.
+3. Open **MigrateLift** in the admin menu and choose **Back up now**, **Move this site**, or **Restore a backup**.
+4. For automatic backups, open **Backups** and set the schedule and retention under **Automatic backups**.
 
 == Frequently Asked Questions ==
 
@@ -82,7 +84,7 @@ The database and the wp-content directory. Cache files, existing backup folders,
 
 = Can I restore a site from a backup? =
 
-Yes. Upload a .tgz or .zip archive on the Import tab, review the checks, and confirm. A restore can overwrite existing data, so back up first.
+Yes. Upload a .tgz or .zip archive on the Restore tab, review the checks, and confirm. A restore can overwrite existing data, so back up first.
 
 = Does it support direct site-to-site migration? =
 
@@ -95,6 +97,10 @@ Yes. URL and path replacement is safe for PHP-serialized data.
 = Can I schedule automatic backups? =
 
 Yes. Daily backups run through WP-Cron with configurable rolling retention. Timing depends on site traffic and your host.
+
+= Does it work with cache plugins? =
+
+Yes. After a restore or migration, MigrateLift clears the caches of popular cache plugins and object caches, then clears them again on the next page load using the restored site's own plugins. The success screen lists which caches were cleared. The destination server's own cache files (such as object-cache.php and advanced-cache.php) are kept, because they belong to that server; any whose plugin the restored site no longer has is switched off so it can't cause errors.
 
 = Can I upload large backups? =
 
@@ -123,14 +129,16 @@ Deactivating keeps your backups and settings. Deleting the plugin removes its da
 == Changelog ==
 
 = 1.0.3 =
-* Works with cache plugins: after a restore or migration MigrateLift clears WP Rocket, LiteSpeed Cache, W3 Total Cache, SiteGround Optimizer, Autoptimize, Cloudflare, WP Super Cache, WP Fastest Cache, Breeze, Cache Enabler, Hummingbird, Nginx Helper, Comet Cache, WP Engine and persistent object caches such as Redis, then clears them again on the next page load with the restored site's own plugins.
-* Restores keep the destination server's own cache drop-ins (advanced-cache.php, object-cache.php, db.php) and generated cache configs.
-* Exports skip more generated cache folders (WP Rocket config, Breeze config, Divi, Hummingbird, Endurance).
-* MigrateLift's own requests are never stored by page caches or CDNs.
-* Overview: three start actions (Back up now, Move this site, Restore a backup).
-* Fewer tabs: Schedule is now "Automatic backups" inside Backups.
-* Restore and migration success screens list the caches that were cleared and the next steps.
-* Errors explain what went wrong and what to do, with technical details on request.
+* New: Cache plugin compatibility. After a restore or migration, MigrateLift clears WP Rocket, LiteSpeed Cache, W3 Total Cache, SiteGround Optimizer, Autoptimize, Cloudflare, WP Super Cache, WP Fastest Cache, Breeze, Cache Enabler, Hummingbird, Nginx Helper, Comet Cache, WP Engine and object caches such as Redis, then clears them again on the next page load with the restored site's own plugins.
+* New: Restore and migration success screens list the caches that were cleared and the next steps to check.
+* New: The Overview opens with three start actions: Back up now, Move this site, and Restore a backup.
+* Improved: Restores keep the destination server's own cache files (advanced-cache.php, object-cache.php, db.php and generated cache configs). A kept file whose cache plugin the restored site no longer has is switched off instead of breaking admin pages.
+* Improved: Fewer tabs. Schedule is now "Automatic backups" inside Backups, and "Import & Restore" is now "Restore". Old links to the Schedule tab still work.
+* Improved: Error messages say what went wrong and what to do, with the technical details one click away. Errors from the destination site in a direct migration are labelled as such.
+* Improved: Exports skip more generated cache folders (WP Rocket and Breeze configs, Divi, Hummingbird and Endurance caches).
+* Improved: MigrateLift's own requests are never stored by page caches or CDNs.
+* Fixed: If the restore checks could not run, the restore screen now shows why instead of nothing.
+* Fixed: WordPress's "Skip to main content" link no longer sends you back to the Overview in the middle of a restore or migration.
 
 = 1.0.2 =
 * MigrateLift now appears as its own top-level menu in the WordPress admin.
