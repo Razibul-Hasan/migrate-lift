@@ -1,7 +1,7 @@
 {
   "name": "migrate-lift",
   "version": "1.0.3",
-  "description": "Migrate Lift – WordPress Migration, Backup & Restore",
+  "description": "MigrateLift – Migration, Backup & Restore",
   "files": [
     "assets/",
     "build/",

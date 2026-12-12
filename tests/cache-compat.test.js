@@ -254,6 +254,8 @@ test( 'legacy swap only flushes the object cache in-request; cleanup purges afte
 
 test( 'remove_orphaned_dropins disables a kept drop-in whose cache plugin is gone', { skip }, () => {
 	const r = runPhp( php, PRELUDE + REQUIRE + String.raw`
+		$GLOBALS['ml_moves'] = 0;
+		function migrate_lift_move( $from, $to ) { $GLOBALS['ml_moves']++; return rename( $from, $to ); }
 		$root    = sys_get_temp_dir() . '/mldrop_' . getmypid() . '_' . mt_rand();
 		$content = $root . '/wp-content';
 		$plugins = $content . '/plugins';
@@ -283,7 +285,7 @@ define( 'WP_ROCKET_ADVANCED_CACHE', true );
 " );
 		$second = Migrate_Lift_Cache_Compat::remove_orphaned_dropins( $content, $plugins );
 		$state['redis_kept'] = file_exists( $content . '/object-cache.php' );
-		echo json_encode( array( 'first' => $first, 'second' => $second, 'state' => $state ) );
+		echo json_encode( array( 'first' => $first, 'second' => $second, 'state' => $state, 'moves' => $GLOBALS['ml_moves'] ) );
 	` );
 	assert.deepEqual( r.first.sort(), [ 'advanced-cache.php', 'object-cache.php' ] );
 	assert.equal( r.state.object, false );
@@ -292,6 +294,13 @@ define( 'WP_ROCKET_ADVANCED_CACHE', true );
 	assert.equal( r.state.db, true, 'unknown drop-ins are left alone' );
 	assert.deepEqual( r.second, [], 'a drop-in whose plugin is present stays' );
 	assert.equal( r.state.redis_kept, true );
+	assert.equal( r.moves, 2, 'files are moved through migrate_lift_move()' );
+} );
+
+test( 'Plugin Check: the cache layer never calls rename() or writes via WP_CONTENT_DIR', () => {
+	const src = read( 'includes/class-migrate-lift-cache-compat.php' );
+	assert.ok( ! /\brename\s*\(/.test( src ), 'no direct rename()' );
+	assert.ok( ! src.includes( 'WP_CONTENT_DIR' ), 'no WP_CONTENT_DIR' );
 } );
 
 test( 'restores disable orphaned drop-ins after files are replaced', () => {

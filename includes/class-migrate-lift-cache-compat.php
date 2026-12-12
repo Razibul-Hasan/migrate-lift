@@ -211,10 +211,13 @@ class Migrate_Lift_Cache_Compat {
 		if ( ! headers_sent() ) {
 			nocache_headers();
 		}
+		// DONOTCACHEPAGE is the shared constant page-cache plugins (WP Rocket, W3 Total Cache, WP Super
+		// Cache, SiteGround and others) read; its name is fixed by those plugins, so it has no prefix.
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
-			define( 'DONOTCACHEPAGE', true );
+			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Cache plugin API constant.
 		}
-		do_action( 'litespeed_control_set_nocache', 'migrate-lift' );
+		// LiteSpeed Cache's public API hook (name owned by LiteSpeed).
+		do_action( 'litespeed_control_set_nocache', 'migrate-lift' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Third-party cache plugin API hook.
 	}
 
 	/**
@@ -290,16 +293,20 @@ class Migrate_Lift_Cache_Compat {
 	 * longer has: an orphaned drop-in can print errors into every admin page and AJAX response.
 	 * The file is renamed to *.migrate-lift-disabled, not deleted. Unknown drop-ins are left alone.
 	 *
-	 * @param string|null $content_dir wp-content path (defaults to WP_CONTENT_DIR).
-	 * @param string|null $plugin_dir  Plugins path (defaults to WP_PLUGIN_DIR).
+	 * @param string|null $content_dir wp-content path (defaults to migrate_lift_content_dir()).
+	 * @param string|null $plugin_dir  Plugins path (defaults to <wp-content>/plugins).
 	 * @return string[] Drop-in file names that were disabled.
 	 */
 	public static function remove_orphaned_dropins( $content_dir = null, $plugin_dir = null ) {
-		$content_dir = $content_dir ? $content_dir : ( defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR : '' );
-		$plugin_dir  = $plugin_dir ? $plugin_dir : ( defined( 'WP_PLUGIN_DIR' ) ? WP_PLUGIN_DIR : $content_dir . '/plugins' );
-		$disabled    = array();
-		if ( ! $content_dir ) {
+		if ( ! $content_dir && function_exists( 'migrate_lift_content_dir' ) ) {
+			$content_dir = migrate_lift_content_dir();
+		}
+		$disabled = array();
+		if ( ! $content_dir || ! function_exists( 'migrate_lift_move' ) ) {
 			return $disabled;
+		}
+		if ( ! $plugin_dir ) {
+			$plugin_dir = defined( 'WP_PLUGIN_DIR' ) ? WP_PLUGIN_DIR : $content_dir . '/plugins';
 		}
 
 		foreach ( self::dropin_owners() as $file => $owners ) {
@@ -314,8 +321,8 @@ class Migrate_Lift_Cache_Compat {
 					continue;
 				}
 				if ( ! is_dir( rtrim( $plugin_dir, '/\\' ) . '/' . $plugin ) ) {
-					// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
-					if ( @rename( $path, $path . '.migrate-lift-disabled' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+					// Same move helper the restore uses for wp-content (rename, or copy + delete).
+					if ( migrate_lift_move( $path, $path . '.migrate-lift-disabled' ) ) {
 						$disabled[] = $file;
 					}
 				}
@@ -363,7 +370,8 @@ class Migrate_Lift_Cache_Compat {
 		if ( ! $present && ! has_action( $hook ) ) {
 			return false;
 		}
-		do_action( $hook, ...$args );
+		// $hook is always one of the cache plugins' own purge actions listed in providers().
+		do_action( $hook, ...$args ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Third-party cache plugin API hooks.
 		return true;
 	}
 }

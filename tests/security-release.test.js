@@ -101,3 +101,18 @@ test( 'Release QA: readme.txt meets WordPress.org repository specifications', ()
 	assert.ok( content.includes( 'License:' ), 'readme.txt must declare License:' );
 	assert.ok( ! content.includes( '100% zero downtime guaranteed' ), 'readme.txt must avoid unverified zero-downtime claims' );
 } );
+
+test( 'Release QA: readme.txt plugin name matches the plugin header and avoids the WordPress trademark', () => {
+	const readme = fs.readFileSync( path.join( __dirname, '../readme.txt' ), 'utf-8' );
+	const main = fs.readFileSync( path.join( __dirname, '../migrate-lift.php' ), 'utf-8' );
+	const readmeName = ( readme.match( /^===\s*(.+?)\s*===/m ) || [] )[ 1 ];
+	const headerName = ( main.match( /Plugin Name:\s*(.+)/ ) || [] )[ 1 ].trim();
+	assert.equal( readmeName, 'MigrateLift – Migration, Backup & Restore' );
+	assert.equal( readmeName, headerName );
+	assert.ok( ! /wordpress/i.test( readmeName ), 'name must not contain the restricted term' );
+} );
+
+test( 'Release QA: readme.txt is tested up to WordPress 7.2', () => {
+	const readme = fs.readFileSync( path.join( __dirname, '../readme.txt' ), 'utf-8' );
+	assert.match( readme, /^Tested up to:\s*7\.2\s*$/m );
+} );

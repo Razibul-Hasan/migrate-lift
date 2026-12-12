@@ -95,7 +95,7 @@ export default function App() {
 			<div className="migrate-lift-app">
 				<div style={ { maxWidth: '720px', margin: '40px auto', padding: '24px' } }>
 					<h1 style={ { fontSize: '24px', fontWeight: 800, marginBottom: '16px', color: 'var(--ml-ink)' } }>
-						{ __( 'MigrateLift – WordPress Migration, Backup & Restore', 'migrate-lift' ) }
+						{ __( 'MigrateLift – Migration, Backup & Restore', 'migrate-lift' ) }
 					</h1>
 					<Notice status="error" isDismissible={ false }>
 						{ __(
