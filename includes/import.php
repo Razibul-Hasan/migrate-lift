@@ -719,11 +719,18 @@ function migrate_lift_import_swap( $s ) {
 		throw $e;
 	}
 
-	// 4. Drop caches that still hold the old site. purge_all() never throws: the new site is
-	// already live, and the old cache plugin's code is still loaded in this request. The cleanup
-	// step and the deferred purge clear caches again with the new site's plugins.
-	Migrate_Lift_Cache_Compat::purge_all();
-	Migrate_Lift_Cache_Compat::schedule_deferred_purge();
+	// 4. The new site is live, but this request still runs the old site's plugin code against files
+	// that were just moved, so only the object cache and OPcache are flushed here. The cleanup step
+	// and the deferred purge clear every cache with the new site's plugins. Drop-ins kept from this
+	// server whose plugin the new site lacks are disabled.
+	try {
+		Migrate_Lift_Cache_Compat::schedule_deferred_purge();
+		Migrate_Lift_Cache_Compat::remove_orphaned_dropins();
+		Migrate_Lift_Cache_Compat::purge_object_cache();
+		Migrate_Lift_Cache_Compat::purge_opcache();
+	} catch ( Throwable $e ) {
+		unset( $e );
+	}
 }
 
 /**
@@ -748,9 +755,9 @@ function migrate_lift_cleanup_step( $token ) {
 	if ( $s['delete_after'] && is_file( migrate_lift_dir( $s['file'] ) ) ) {
 		wp_delete_file( migrate_lift_dir( $s['file'] ) );
 	}
+	migrate_lift_state_delete( 'import' );
 	// This request runs with the imported site's plugins, so their caches are the ones purged.
 	Migrate_Lift_Cache_Compat::purge_all();
-	migrate_lift_state_delete( 'import' );
 
 	return migrate_lift_progress( 100, 'Old files and tables deleted.', array( 'done' => true ) );
 }

@@ -24,3 +24,18 @@ export function resolveRoute( hash ) {
 	}
 	return { route: 'dashboard', section: null };
 }
+
+/**
+ * Like resolveRoute, but for hash changes after the page loaded: anchors that aren't tabs
+ * (WordPress's "Skip to main content" link, #wpbody-content) return null so the open tab stays.
+ *
+ * @param {string|undefined} hash Location hash.
+ * @return {{route: string, section: string|null}|null} Target, or null to ignore.
+ */
+export function routeForHashChange( hash ) {
+	const name = String( hash || '' ).replace( /^#\/?/, '' ).toLowerCase();
+	if ( ! ALIASES[ name ] && ! ROUTES.includes( name ) ) {
+		return null;
+	}
+	return resolveRoute( name );
+}

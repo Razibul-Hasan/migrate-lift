@@ -33,3 +33,18 @@ test( 'unknown_falls_back to the Overview', () => {
 test( 'Schedule is no longer a tab of its own', () => {
 	assert.deepEqual( ROUTES, [ 'dashboard', 'backups', 'import', 'migrate', 'activity', 'settings' ] );
 } );
+
+test( 'hash changes to non-tab anchors (WP skip links) are ignored', () => {
+	const { routeForHashChange } = require( '../src/utils/routes.js' );
+	assert.equal( routeForHashChange( '#wpbody-content' ), null );
+	assert.equal( routeForHashChange( '#wp-toolbar' ), null );
+	assert.equal( routeForHashChange( '' ), null );
+	assert.deepEqual( routeForHashChange( '#schedule' ), { route: 'backups', section: 'schedule' } );
+	assert.deepEqual( routeForHashChange( '#migrate' ), { route: 'migrate', section: null } );
+} );
+
+test( 'App uses routeForHashChange for hash changes', () => {
+	const src = require( 'node:fs' ).readFileSync( require( 'node:path' ).join( __dirname, '../src/App.js' ), 'utf-8' );
+	const handler = src.slice( src.indexOf( 'const handleHashChange' ), src.indexOf( "window.addEventListener( 'hashchange'" ) );
+	assert.ok( handler.includes( 'routeForHashChange(' ) );
+} );

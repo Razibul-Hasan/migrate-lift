@@ -16,15 +16,17 @@ export default function AfterRestore( { result, extraSteps = [] } ) {
 
 	return (
 		<div className="ml-after-restore">
-			<dl className="ml-kv-list">
-				<div className="ml-kv-row">
-					<dt>{ __( 'Caches cleared', 'migrate-lift' ) }</dt>
-					<dd>
-						<span className={ `ml-kv-dot ${ caches.length ? 'success' : 'neutral' }` } aria-hidden="true" />
-						{ caches.length ? caches.join( ', ' ) : __( 'No cache plugins found', 'migrate-lift' ) }
-					</dd>
-				</div>
-			</dl>
+			{ caches !== null && (
+				<dl className="ml-kv-list">
+					<div className="ml-kv-row">
+						<dt>{ __( 'Caches cleared', 'migrate-lift' ) }</dt>
+						<dd>
+							<span className={ `ml-kv-dot ${ caches.length ? 'success' : 'neutral' }` } aria-hidden="true" />
+							{ caches.length ? caches.join( ', ' ) : __( 'No cache plugins found', 'migrate-lift' ) }
+						</dd>
+					</div>
+				</dl>
+			) }
 			<div className="ml-after-restore-steps">
 				<strong>{ __( 'Next steps', 'migrate-lift' ) }</strong>
 				<ol>

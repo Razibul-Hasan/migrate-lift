@@ -140,7 +140,12 @@ class Migrate_Lift_Cache_Compat {
 	 */
 	public static function purge_all() {
 		$purged = array();
-		foreach ( self::providers() as $name => $callback ) {
+		try {
+			$providers = self::providers();
+		} catch ( Throwable $e ) {
+			$providers = array(); // A broken migrate_lift_cache_providers filter must not fail a restore.
+		}
+		foreach ( is_array( $providers ) ? $providers : array() as $name => $callback ) {
 			try {
 				if ( is_callable( $callback ) && call_user_func( $callback ) && 'OPcache' !== $name ) {
 					$purged[] = (string) $name;
@@ -243,6 +248,81 @@ class Migrate_Lift_Cache_Compat {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Drop-ins this file knows the owner of: drop-in file => array( signature => plugin folder ).
+	 * A signature is text found near the top of the drop-in.
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	public static function dropin_owners() {
+		$object = array(
+			'W3 Total Cache'          => 'w3-total-cache',
+			'Redis Object Cache'      => 'redis-cache',
+			'LiteSpeed Cache'         => 'litespeed-cache',
+			'Docket Cache'            => 'docket-cache',
+			'Object Cache Pro'        => 'object-cache-pro',
+		);
+		return array(
+			'object-cache.php'   => $object,
+			'advanced-cache.php' => array(
+				'W3 Total Cache'           => 'w3-total-cache',
+				'WP_ROCKET_ADVANCED_CACHE' => 'wp-rocket',
+				'LiteSpeed Cache'          => 'litespeed-cache',
+				'WP SUPER CACHE'           => 'wp-super-cache',
+				'WP Super Cache'           => 'wp-super-cache',
+				'Breeze'                   => 'breeze',
+				'Cache Enabler'            => 'cache-enabler',
+				'Hummingbird'              => 'hummingbird-performance',
+				'WP Fastest Cache'         => 'wp-fastest-cache',
+				'Comet Cache'              => 'comet-cache',
+			),
+			'db.php'             => array(
+				'W3 Total Cache' => 'w3-total-cache',
+				'Query Monitor'  => 'query-monitor',
+			),
+		);
+	}
+
+	/**
+	 * After a restore keeps this server's drop-ins, disables any whose plugin the restored site no
+	 * longer has: an orphaned drop-in can print errors into every admin page and AJAX response.
+	 * The file is renamed to *.migrate-lift-disabled, not deleted. Unknown drop-ins are left alone.
+	 *
+	 * @param string|null $content_dir wp-content path (defaults to WP_CONTENT_DIR).
+	 * @param string|null $plugin_dir  Plugins path (defaults to WP_PLUGIN_DIR).
+	 * @return string[] Drop-in file names that were disabled.
+	 */
+	public static function remove_orphaned_dropins( $content_dir = null, $plugin_dir = null ) {
+		$content_dir = $content_dir ? $content_dir : ( defined( 'WP_CONTENT_DIR' ) ? WP_CONTENT_DIR : '' );
+		$plugin_dir  = $plugin_dir ? $plugin_dir : ( defined( 'WP_PLUGIN_DIR' ) ? WP_PLUGIN_DIR : $content_dir . '/plugins' );
+		$disabled    = array();
+		if ( ! $content_dir ) {
+			return $disabled;
+		}
+
+		foreach ( self::dropin_owners() as $file => $owners ) {
+			$path = rtrim( $content_dir, '/\\' ) . '/' . $file;
+			if ( ! is_file( $path ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents
+			$head = (string) @file_get_contents( $path, false, null, 0, 8192 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			foreach ( $owners as $signature => $plugin ) {
+				if ( false === strpos( $head, $signature ) ) {
+					continue;
+				}
+				if ( ! is_dir( rtrim( $plugin_dir, '/\\' ) . '/' . $plugin ) ) {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+					if ( @rename( $path, $path . '.migrate-lift-disabled' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+						$disabled[] = $file;
+					}
+				}
+				break;
+			}
+		}
+		return $disabled;
 	}
 
 	/**

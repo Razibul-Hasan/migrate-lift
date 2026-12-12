@@ -415,6 +415,13 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 							</div>
 						</div>
 
+						{ /* The checks could not run at all */ }
+						{ preflightError && (
+							<Notice status="error" isDismissible onDismiss={ () => setPreflightError( null ) } style={ { marginBottom: '20px' } }>
+								<ErrorBody error={ preflightError } />
+							</Notice>
+						) }
+
 						<div style={ { display: 'flex', justifyContent: 'space-between', marginTop: '24px' } }>
 							<Button variant="secondary" onClick={ () => setCurrentStep( 1 ) }>
 								{ __( 'Back', 'migrate-lift' ) }
@@ -456,13 +463,6 @@ export default function RestoreWizard( { initialArchive = null, onComplete } ) {
 						</div>
 					</CardHeader>
 					<CardBody className="migrate-lift-card-body">
-						{ /* The checks could not run at all */ }
-						{ preflightError && (
-							<Notice status="error" isDismissible onDismiss={ () => setPreflightError( null ) } style={ { marginBottom: '20px' } }>
-								<ErrorBody error={ preflightError } />
-							</Notice>
-						) }
-
 						{ /* Blockers Alert */ }
 						{ preflightReport?.blockers?.length > 0 && (
 							<Notice status="error" isDismissible={ false } style={ { marginBottom: '20px' } }>

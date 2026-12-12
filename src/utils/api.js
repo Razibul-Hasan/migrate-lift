@@ -13,6 +13,8 @@ export function restError( res, json, fallback ) {
 	const err = new Error( ( json && json.message ) || fallback );
 	err.code = ( json && json.code ) || '';
 	err.status = ( res && res.status ) || 0;
+	// Site-to-site calls relay the destination's own error code here.
+	err.remoteCode = ( json && json.data && json.data.remote_code ) || '';
 	return err;
 }
 

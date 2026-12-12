@@ -9,11 +9,11 @@ import { __ } from '@wordpress/i18n';
 const BY_CODE = {
 	preflight_blockers_exist: () => [
 		__( 'Restore checks found problems', 'migrate-lift' ),
-		__( 'Fix the items listed below, then run the checks again.', 'migrate-lift' ),
+		__( 'Fix the problems listed under Technical details, then run the checks again.', 'migrate-lift' ),
 	],
 	recovery_checkpoint_missing: () => [
-		__( 'A safety snapshot is needed first', 'migrate-lift' ),
-		__( 'Go back one step and create the safety snapshot, then try again.', 'migrate-lift' ),
+		__( 'A recovery checkpoint is needed first', 'migrate-lift' ),
+		__( 'Create the recovery checkpoint on this step, then try again.', 'migrate-lift' ),
 	],
 	confirmation_mismatch: () => [
 		__( 'The site name doesn’t match', 'migrate-lift' ),
@@ -36,14 +36,25 @@ const serverError = () => [
 	__( 'Check Activity for details, then try again.', 'migrate-lift' ),
 ];
 
-function classify( code, status, name, message ) {
+function classify( code, status, name, message, remoteCode ) {
 	if ( code && BY_CODE[ code ] ) {
 		return BY_CODE[ code ]();
+	}
+	// A site-to-site call that failed on the destination: its HTTP status says nothing about
+	// this site's login, so explain the destination's own code or point at the destination.
+	if ( code.startsWith( 'remote_error_' ) ) {
+		if ( remoteCode && BY_CODE[ remoteCode ] ) {
+			return BY_CODE[ remoteCode ]();
+		}
+		return [
+			__( 'The destination site returned an error', 'migrate-lift' ),
+			__( 'Open MigrateLift → Activity on the destination site for details. If it says the request isn’t trusted, connect the sites again.', 'migrate-lift' ),
+		];
 	}
 	if ( status === 413 ) {
 		return [
 			__( 'The file is too large for this server', 'migrate-lift' ),
-			__( 'Ask your host to raise the upload limit, or upload the archive over FTP to wp-content/migrate-lift-files and use Rescan.', 'migrate-lift' ),
+			__( 'Ask your host to raise the upload limit, or upload the archive over FTP to wp-content/migrate-lift-files/import and click Scan Staging Folder on the Restore tab.', 'migrate-lift' ),
 		];
 	}
 	if ( status === 401 || status === 403 || code === 'rest_cookie_invalid_nonce' ) {
@@ -70,6 +81,6 @@ function classify( code, status, name, message ) {
 export function friendlyError( err ) {
 	const e = typeof err === 'string' ? { message: err } : err || {};
 	const message = String( e.message || '' );
-	const [ title, help ] = classify( e.code || '', Number( e.status ) || 0, e.name || '', message );
+	const [ title, help ] = classify( String( e.code || '' ), Number( e.status ) || 0, e.name || '', message, e.remoteCode || '' );
 	return { title, help, detail: message };
 }

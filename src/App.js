@@ -13,7 +13,7 @@ import ImportRestoreView from './views/ImportRestoreView';
 import ActivityView from './views/ActivityView';
 import SettingsView from './views/SettingsView';
 import { post } from './utils/api';
-import { resolveRoute } from './utils/routes';
+import { resolveRoute, routeForHashChange } from './utils/routes';
 
 const cfg = window.migrateLift || {};
 
@@ -43,9 +43,12 @@ export default function App() {
 	// Back/forward navigation and old links (#schedule) go through resolveRoute.
 	useEffect( () => {
 		const handleHashChange = () => {
-			const { route, section } = resolveRoute( window.location.hash );
-			setCurrentRoute( route );
-			scrollToSection( section );
+			const target = routeForHashChange( window.location.hash );
+			if ( ! target ) {
+				return; // Not a tab (e.g. a WordPress skip link): keep the current screen and its state.
+			}
+			setCurrentRoute( target.route );
+			scrollToSection( target.section );
 		};
 		scrollToSection( resolveRoute( window.location.hash ).section );
 

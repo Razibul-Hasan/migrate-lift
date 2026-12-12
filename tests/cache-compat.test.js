@@ -22,7 +22,7 @@ function __( $s, $d = '' ) { return $s; }
 function add_action( $h, $cb, $p = 10, $a = 1 ) { $GLOBALS['ml_actions'][ $h ][] = $cb; return true; }
 function has_action( $h, $cb = false ) { return ! empty( $GLOBALS['ml_actions'][ $h ] ); }
 function do_action( $h, ...$args ) { ml_count( 'action:' . $h ); foreach ( $GLOBALS['ml_actions'][ $h ] ?? array() as $cb ) { $cb( ...$args ); } }
-function apply_filters( $h, $v ) { return $v; }
+function apply_filters( $h, $v ) { return isset( $GLOBALS['ml_filters'][ $h ] ) ? call_user_func( $GLOBALS['ml_filters'][ $h ], $v ) : $v; }
 function nocache_headers() { ml_count( 'nocache_headers' ); }
 function wp_cache_flush() { ml_count( 'wp_cache_flush' ); return true; }
 function wp_using_ext_object_cache() { return $GLOBALS['ml_ext']; }
@@ -176,7 +176,6 @@ test( 'no_inline_flush_left: restore paths use the cache layer', () => {
 		assert.ok( ! /^\s*wp_cache_flush\(\);/m.test( src ), `${ rel } has no bare wp_cache_flush()` );
 	}
 	assert.ok( read( 'includes/class-migrate-lift-database-replacement-engine.php' ).includes( 'Migrate_Lift_Cache_Compat::purge_object_cache()' ), 'table cutover flushes the object cache' );
-	assert.ok( phpFunction( read( 'includes/import.php' ), 'migrate_lift_import_swap' ).includes( 'Migrate_Lift_Cache_Compat::purge_all()' ), 'legacy swap purges' );
 	const cleanup = phpFunction( read( 'includes/import.php' ), 'migrate_lift_cleanup_step' );
 	assert.ok( cleanup.includes( 'Migrate_Lift_Cache_Compat::purge_all()' ), 'cleanup step purges with the new site loaded' );
 } );
@@ -223,4 +222,84 @@ test( 'compression_and_backup_lists_match the export exclusions', () => {
 test( 'rest_and_ajax_send_nocache', () => {
 	assert.ok( read( 'includes/rest-api.php' ).includes( 'Migrate_Lift_Cache_Compat::send_nocache()' ) );
 	assert.ok( phpFunction( read( 'includes/admin.php' ), 'migrate_lift_ajax' ).includes( 'Migrate_Lift_Cache_Compat::send_nocache()' ) );
+} );
+
+// ---- Final review fixes ----
+
+test( 'purge_all never throws, even when a filter misbehaves', { skip }, () => {
+	const r = runPhp( php, PRELUDE + REQUIRE + String.raw`
+		$out = array();
+		$GLOBALS['ml_filters']['migrate_lift_cache_providers'] = function () { return 'not an array'; };
+		$out['non_array'] = Migrate_Lift_Cache_Compat::purge_all();
+		$GLOBALS['ml_filters']['migrate_lift_cache_providers'] = function () { throw new Exception( 'bad filter' ); };
+		$out['throwing'] = Migrate_Lift_Cache_Compat::purge_all();
+		echo json_encode( $out );
+	` );
+	assert.deepEqual( r, { non_array: [], throwing: [] } );
+} );
+
+test( 'restore_execute schedules the deferred purge before purging (a fatal must not lose it)', () => {
+	const body = phpFunction( read( 'includes/rest-api.php' ), 'migrate_lift_rest_restore_execute' );
+	assert.ok( body.indexOf( 'schedule_deferred_purge()' ) < body.indexOf( 'Migrate_Lift_Cache_Compat::purge_all()' ) );
+} );
+
+test( 'legacy swap only flushes the object cache in-request; cleanup purges after the state is cleared', () => {
+	const swap = phpFunction( read( 'includes/import.php' ), 'migrate_lift_import_swap' );
+	assert.ok( ! swap.includes( 'purge_all()' ), 'no full purge with the old site loaded' );
+	assert.ok( swap.includes( 'Migrate_Lift_Cache_Compat::purge_object_cache()' ) );
+	assert.ok( swap.indexOf( 'schedule_deferred_purge()' ) < swap.indexOf( 'purge_object_cache()' ), 'deferred purge scheduled first' );
+	const cleanup = phpFunction( read( 'includes/import.php' ), 'migrate_lift_cleanup_step' );
+	assert.ok( cleanup.indexOf( "migrate_lift_state_delete( 'import' )" ) < cleanup.indexOf( 'Migrate_Lift_Cache_Compat::purge_all()' ), 'state cleared before purging' );
+} );
+
+test( 'remove_orphaned_dropins disables a kept drop-in whose cache plugin is gone', { skip }, () => {
+	const r = runPhp( php, PRELUDE + REQUIRE + String.raw`
+		$root    = sys_get_temp_dir() . '/mldrop_' . getmypid() . '_' . mt_rand();
+		$content = $root . '/wp-content';
+		$plugins = $content . '/plugins';
+		mkdir( $plugins . '/redis-cache', 0777, true );
+		file_put_contents( $content . '/object-cache.php', "<?php
+/**
+ * W3 Total Cache Object Cache
+ */
+" );
+		file_put_contents( $content . '/advanced-cache.php', "<?php
+define( 'WP_ROCKET_ADVANCED_CACHE', true );
+" );
+		file_put_contents( $content . '/db.php', "<?php
+// Some custom database layer
+" );
+		$first = Migrate_Lift_Cache_Compat::remove_orphaned_dropins( $content, $plugins );
+		$state = array(
+			'object' => file_exists( $content . '/object-cache.php' ),
+			'object_disabled' => file_exists( $content . '/object-cache.php.migrate-lift-disabled' ),
+			'advanced' => file_exists( $content . '/advanced-cache.php' ),
+			'db' => file_exists( $content . '/db.php' ),
+		);
+		file_put_contents( $content . '/object-cache.php', "<?php
+/*
+ * Plugin Name: Redis Object Cache Drop-In
+ */
+" );
+		$second = Migrate_Lift_Cache_Compat::remove_orphaned_dropins( $content, $plugins );
+		$state['redis_kept'] = file_exists( $content . '/object-cache.php' );
+		echo json_encode( array( 'first' => $first, 'second' => $second, 'state' => $state ) );
+	` );
+	assert.deepEqual( r.first.sort(), [ 'advanced-cache.php', 'object-cache.php' ] );
+	assert.equal( r.state.object, false );
+	assert.equal( r.state.object_disabled, true, 'kept as a disabled copy, not deleted' );
+	assert.equal( r.state.advanced, false );
+	assert.equal( r.state.db, true, 'unknown drop-ins are left alone' );
+	assert.deepEqual( r.second, [], 'a drop-in whose plugin is present stays' );
+	assert.equal( r.state.redis_kept, true );
+} );
+
+test( 'restores disable orphaned drop-ins after files are replaced', () => {
+	assert.ok( phpFunction( read( 'includes/rest-api.php' ), 'migrate_lift_rest_restore_execute' ).includes( 'Migrate_Lift_Cache_Compat::remove_orphaned_dropins()' ) );
+	assert.ok( phpFunction( read( 'includes/import.php' ), 'migrate_lift_import_swap' ).includes( 'Migrate_Lift_Cache_Compat::remove_orphaned_dropins()' ) );
+} );
+
+test( 'remote errors keep the destination error code', () => {
+	const src = read( 'includes/class-migrate-lift-direct-transfer-engine.php' );
+	assert.ok( /'remote_code'\s*=>/.test( src ), 'WP_Error data carries remote_code' );
 } );

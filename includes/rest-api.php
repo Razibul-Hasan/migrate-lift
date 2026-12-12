@@ -2421,12 +2421,14 @@ function migrate_lift_rest_restore_execute( $request ) {
 				'tables_swapped' => 0,
 			);
 
-		// Purge page, minify, object and CDN caches now, and again on the next request when the
-		// restored site's own cache plugins are loaded. Never fails the restore.
+		// Caches: the next request purges again with the restored site's own cache plugins, so that
+		// is scheduled first (a fatal in an old plugin's purge below must not lose it). Drop-ins kept
+		// from this server whose plugin the restored site lacks are disabled. Never fails the restore.
 		$caches_cleared = array();
 		try {
-			$caches_cleared = Migrate_Lift_Cache_Compat::purge_all();
 			Migrate_Lift_Cache_Compat::schedule_deferred_purge();
+			Migrate_Lift_Cache_Compat::remove_orphaned_dropins();
+			$caches_cleared = Migrate_Lift_Cache_Compat::purge_all();
 		} catch ( Throwable $cache_error ) {
 			unset( $cache_error );
 		}

@@ -735,7 +735,11 @@ class Migrate_Lift_Direct_Transfer_Engine {
 		if ( $status < 200 || $status >= 300 || empty( $data['success'] ) ) {
 			$msg = ! empty( $data['message'] ) ? $data['message'] : ( ! empty( $data['code'] ) ? $data['code'] : 'HTTP ' . $status );
 			/* translators: 1: HTTP status code, 2: remote error message */
-			return new WP_Error( 'remote_error_' . $status, sprintf( __( 'Remote error (%1$d): %2$s', 'migrate-lift' ), $status, $msg ), array( 'status' => $status ) );
+			return new WP_Error( 'remote_error_' . $status, sprintf( __( 'Remote error (%1$d): %2$s', 'migrate-lift' ), $status, $msg ), array(
+					'status'      => $status,
+					'remote_code' => isset( $data['code'] ) ? sanitize_key( (string) $data['code'] ) : '',
+				)
+			);
 		}
 
 		return $data;
