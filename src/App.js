@@ -8,33 +8,30 @@ import { __ } from '@wordpress/i18n';
 import AppShell from './components/common/AppShell';
 import DashboardView from './views/DashboardView';
 import BackupsView from './views/BackupsView';
-import ScheduleView from './views/ScheduleView';
 import MigrateView from './views/MigrateView';
 import ImportRestoreView from './views/ImportRestoreView';
 import ActivityView from './views/ActivityView';
 import SettingsView from './views/SettingsView';
 import { post } from './utils/api';
+import { resolveRoute } from './utils/routes';
 
 const cfg = window.migrateLift || {};
 
-const VALID_ROUTES = [
-	'dashboard',
-	'backups',
-	'schedule',
-	'migrate',
-	'import',
-	'activity',
-	'settings',
-];
-
 function getInitialRoute() {
-	if ( typeof window !== 'undefined' && window.location.hash ) {
-		const hash = window.location.hash.replace( /^#\/?/, '' ).toLowerCase();
-		if ( VALID_ROUTES.includes( hash ) ) {
-			return hash;
-		}
+	return typeof window !== 'undefined' ? resolveRoute( window.location.hash ).route : 'dashboard';
+}
+
+/** Scrolls to a section inside a tab (e.g. Automatic backups inside Backups) once it renders. */
+function scrollToSection( section ) {
+	if ( ! section || typeof document === 'undefined' ) {
+		return;
 	}
-	return 'dashboard';
+	setTimeout( () => {
+		const el = document.getElementById( `ml-section-${ section }` );
+		if ( el ) {
+			el.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+		}
+	}, 120 );
 }
 
 export default function App() {
@@ -43,26 +40,27 @@ export default function App() {
 	const [ archives, setArchives ] = useState( cfg.archives || [] );
 	const importCardRef = useRef( null );
 
-	// Listen to browser hash changes for back/forward navigation
+	// Back/forward navigation and old links (#schedule) go through resolveRoute.
 	useEffect( () => {
 		const handleHashChange = () => {
-			const hash = window.location.hash.replace( /^#\/?/, '' ).toLowerCase();
-			if ( VALID_ROUTES.includes( hash ) && hash !== currentRoute ) {
-				setCurrentRoute( hash );
-			}
+			const { route, section } = resolveRoute( window.location.hash );
+			setCurrentRoute( route );
+			scrollToSection( section );
 		};
+		scrollToSection( resolveRoute( window.location.hash ).section );
 
 		window.addEventListener( 'hashchange', handleHashChange );
 		return () => window.removeEventListener( 'hashchange', handleHashChange );
-	}, [ currentRoute ] );
+	}, [] );
 
-	const handleNavigate = useCallback( ( route ) => {
-		if ( VALID_ROUTES.includes( route ) ) {
-			setCurrentRoute( route );
-			if ( typeof window !== 'undefined' && window.location.hash !== `#${ route }` ) {
-				window.location.hash = route;
-			}
+	const handleNavigate = useCallback( ( target ) => {
+		const { route, section } = resolveRoute( target );
+		setCurrentRoute( route );
+		const hash = section || route;
+		if ( typeof window !== 'undefined' && window.location.hash !== `#${ hash }` ) {
+			window.location.hash = hash; // Keeps browser back/forward between tabs.
 		}
+		scrollToSection( section );
 	}, [] );
 
 	const refreshArchives = useCallback( async ( newList = null ) => {
@@ -129,10 +127,6 @@ export default function App() {
 						isBusy={ isBusy }
 						setBusy={ setBusy }
 					/>
-				) }
-
-				{ currentRoute === 'schedule' && (
-					<ScheduleView />
 				) }
 
 				{ currentRoute === 'migrate' && (

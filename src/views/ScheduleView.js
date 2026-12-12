@@ -29,7 +29,7 @@ import {
 	runScheduleNow,
 } from '../utils/api';
 
-export default function ScheduleView() {
+export default function ScheduleView( { embedded = false } ) {
 	const [ data, setData ] = useState( null );
 	const [ isLoading, setIsLoading ] = useState( true );
 	const [ isSaving, setIsSaving ] = useState( false );
@@ -157,12 +157,15 @@ export default function ScheduleView() {
 		<div className="ml-schedule-view">
 			{ /* Page Header */ }
 			<PageHeader
-				overline={ __( 'Automation Engine', 'migrate-lift' ) }
-				title={ __( 'Backup Schedule & Retention', 'migrate-lift' ) }
-				description={ __(
-					'Automate regular site backups with configurable schedules, site-timezone off-peak timing, and automatic retention limits.',
-					'migrate-lift'
-				) }
+				level={ embedded ? 2 : 1 }
+				overline={ embedded ? undefined : __( 'Automation Engine', 'migrate-lift' ) }
+				title={ embedded ? __( 'Automatic backups', 'migrate-lift' ) : __( 'Backup Schedule & Retention', 'migrate-lift' ) }
+				description={ embedded
+					? __( 'Back up this site on a schedule and keep only the newest copies.', 'migrate-lift' )
+					: __(
+						'Automate regular site backups with configurable schedules, site-timezone off-peak timing, and automatic retention limits.',
+						'migrate-lift'
+					) }
 				actions={
 					<div style={ { display: 'flex', gap: 10 } }>
 						<button

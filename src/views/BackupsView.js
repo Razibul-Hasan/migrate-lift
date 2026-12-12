@@ -28,6 +28,7 @@ import BackupsCardList from '../components/backups/BackupsCardList';
 import BackupJobDrawer from '../components/backups/BackupJobDrawer';
 import BackupDetailsDrawer from '../components/backups/BackupDetailsDrawer';
 import SafeDeleteModal from '../components/backups/SafeDeleteModal';
+import ScheduleView from './ScheduleView';
 import {
 	fetchArchives,
 	verifyBackup,
@@ -548,6 +549,11 @@ export default function BackupsView( {
 					</>
 				)}
 			</SectionCard>
+
+			{ /* Automatic backups (formerly the Schedule tab) */ }
+			<section id="ml-section-schedule" className="ml-embedded-section">
+				<ScheduleView embedded />
+			</section>
 
 			{ /* Backup Job Creation Drawer */ }
 			<BackupJobDrawer

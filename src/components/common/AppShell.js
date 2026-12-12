@@ -35,9 +35,8 @@ export default function AppShell( {
 			label: __( 'Backups', 'migrate-lift' ),
 			count: archivesCount > 0 ? archivesCount : undefined,
 		},
-		{ id: 'schedule', label: __( 'Schedule', 'migrate-lift' ) },
-		{ id: 'import', label: __( 'Import & Restore', 'migrate-lift' ) },
-		{ id: 'migrate', label: __( 'Migrate Site', 'migrate-lift' ) },
+		{ id: 'import', label: __( 'Restore', 'migrate-lift' ) },
+		{ id: 'migrate', label: __( 'Migrate', 'migrate-lift' ) },
 		{ id: 'activity', label: __( 'Activity', 'migrate-lift' ) },
 		{ id: 'settings', label: __( 'Settings', 'migrate-lift' ) },
 	];

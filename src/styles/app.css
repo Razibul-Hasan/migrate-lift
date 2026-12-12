@@ -2861,3 +2861,19 @@
 .ml-table tr:last-child td {
 	border-bottom: none;
 }
+
+/* A page embedded in another page (Schedule inside Backups). */
+.ml-page-header-sub {
+	margin-bottom: 18px;
+}
+
+.ml-page-header-sub .ml-page-header-title {
+	font-size: 17px;
+}
+
+.ml-embedded-section {
+	margin-top: 40px;
+	padding-top: 28px;
+	border-top: 1px solid var(--ml-line);
+	scroll-margin-top: 48px;
+}
