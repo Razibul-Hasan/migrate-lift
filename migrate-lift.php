@@ -28,6 +28,7 @@ define('MIGRATE_LIFT_REST_NAMESPACE', 'migrate-lift/v1');
 
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/class-migrate-lift-activity-logger.php';
+require_once __DIR__ . '/includes/class-migrate-lift-cache-compat.php';
 require_once __DIR__ . '/includes/class-migrate-lift-compression.php';
 require_once __DIR__ . '/includes/class-migrate-lift-tar.php';
 require_once __DIR__ . '/includes/class-migrate-lift-zip.php';
@@ -44,6 +45,9 @@ require_once __DIR__ . '/includes/export.php';
 require_once __DIR__ . '/includes/import.php';
 require_once __DIR__ . '/includes/admin.php';
 require_once __DIR__ . '/includes/rest-api.php';
+
+// After a restore, purge caches again with the restored site's own plugins loaded.
+add_action( 'init', array( 'Migrate_Lift_Cache_Compat', 'maybe_run_deferred_purge' ), 99 );
 
 // Initialize background handlers.
 Migrate_Lift_Backup_Engine::init();

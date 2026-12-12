@@ -1,0 +1,131 @@
+/**
+ * Cache plugin compatibility: purging after restores, deferred purge, server-specific files,
+ * export exclusions and no-cache responses.
+ */
+
+const test = require( 'node:test' );
+const assert = require( 'node:assert/strict' );
+const { findPhpBinary, pluginPath, runPhp } = require( './helpers/php' );
+
+const php = findPhpBinary();
+const skip = php ? false : 'no PHP binary found';
+
+// Minimal WordPress stubs. Actions are real (callbacks run), so has_action/do_action behave like WP.
+const PRELUDE = String.raw`
+define( 'ABSPATH', sys_get_temp_dir() . '/' );
+$GLOBALS['ml_actions'] = array();
+$GLOBALS['ml_calls']   = array();
+$GLOBALS['ml_log']     = array();
+$GLOBALS['ml_ext']     = false;
+function ml_count( $n ) { $GLOBALS['ml_calls'][ $n ] = ( $GLOBALS['ml_calls'][ $n ] ?? 0 ) + 1; }
+function __( $s, $d = '' ) { return $s; }
+function add_action( $h, $cb, $p = 10, $a = 1 ) { $GLOBALS['ml_actions'][ $h ][] = $cb; return true; }
+function has_action( $h, $cb = false ) { return ! empty( $GLOBALS['ml_actions'][ $h ] ); }
+function do_action( $h, ...$args ) { ml_count( 'action:' . $h ); foreach ( $GLOBALS['ml_actions'][ $h ] ?? array() as $cb ) { $cb( ...$args ); } }
+function apply_filters( $h, $v ) { return $v; }
+function nocache_headers() { ml_count( 'nocache_headers' ); }
+function wp_cache_flush() { ml_count( 'wp_cache_flush' ); return true; }
+function wp_using_ext_object_cache() { return $GLOBALS['ml_ext']; }
+function wp_delete_file( $f ) { @unlink( $f ); }
+function migrate_lift_private_dir( $f = '' ) {
+	$d = sys_get_temp_dir() . '/mlcc_' . getmypid();
+	if ( ! is_dir( $d ) ) { mkdir( $d ); }
+	return $d . '/' . $f;
+}
+class Migrate_Lift_Activity_Logger {
+	public static function info( $action, $message, $context = array(), $job_id = null ) { $GLOBALS['ml_log'][] = array( $action, $message ); }
+}
+`;
+const REQUIRE = `require '${ pluginPath( 'includes/class-migrate-lift-cache-compat.php' ) }';\n`;
+
+const PLUGIN_STUBS = String.raw`
+function rocket_clean_domain() { ml_count( 'rocket_clean_domain' ); }
+function rocket_clean_minify() { ml_count( 'rocket_clean_minify' ); }
+function rocket_generate_config_file() { ml_count( 'rocket_generate_config_file' ); }
+function w3tc_flush_all() { ml_count( 'w3tc_flush_all' ); }
+function sg_cachepress_purge_everything() { ml_count( 'sg_cachepress_purge_everything' ); }
+class autoptimizeCache { public static function clearall() { ml_count( 'autoptimize' ); } }
+add_action( 'litespeed_purge_all', function () { ml_count( 'litespeed' ); } );
+`;
+
+test( 'detects_each_plugin: purges every installed cache plugin once and reports it', { skip }, () => {
+	const r = runPhp( php, PRELUDE + PLUGIN_STUBS + REQUIRE + `
+		$names = Migrate_Lift_Cache_Compat::purge_all();
+		echo json_encode( array( 'names' => $names, 'calls' => $GLOBALS['ml_calls'] ) );
+	` );
+	assert.deepEqual( r.names, [ 'WP Rocket', 'LiteSpeed Cache', 'W3 Total Cache', 'SiteGround Optimizer', 'Autoptimize' ] );
+	for ( const fn of [ 'rocket_clean_domain', 'rocket_clean_minify', 'rocket_generate_config_file', 'w3tc_flush_all', 'sg_cachepress_purge_everything', 'autoptimize', 'litespeed', 'wp_cache_flush' ] ) {
+		assert.equal( r.calls[ fn ], 1, `${ fn } called once` );
+	}
+	assert.equal( r.calls[ 'action:migrate_lift_purge_caches' ], 1, 'extension action fires once' );
+} );
+
+test( 'no_plugins_returns_empty: nothing installed → no names', { skip }, () => {
+	const r = runPhp( php, PRELUDE + REQUIRE + `echo json_encode( Migrate_Lift_Cache_Compat::purge_all() );` );
+	assert.deepEqual( r, [] );
+} );
+
+test( 'object cache is reported only when a persistent object cache is in use', { skip }, () => {
+	const r = runPhp( php, PRELUDE + REQUIRE + `$GLOBALS['ml_ext'] = true; echo json_encode( Migrate_Lift_Cache_Compat::purge_all() );` );
+	assert.deepEqual( r, [ 'Object cache' ] );
+} );
+
+test( 'one_failing_provider_does_not_stop_others', { skip }, () => {
+	const r = runPhp( php, PRELUDE + String.raw`
+		function rocket_clean_domain() { ml_count( 'rocket_clean_domain' ); }
+		function w3tc_flush_all() { throw new Exception( 'broken W3TC config' ); }
+		class autoptimizeCache { public static function clearall() { ml_count( 'autoptimize' ); } }
+	` + REQUIRE + `echo json_encode( Migrate_Lift_Cache_Compat::purge_all() );` );
+	assert.deepEqual( r, [ 'WP Rocket', 'Autoptimize' ] );
+} );
+
+test( 'deferred_flag_deleted_before_purge and runs only once', { skip }, () => {
+	const r = runPhp( php, PRELUDE + String.raw`
+		$GLOBALS['flag_seen_during_purge'] = null;
+		function w3tc_flush_all() {
+			$GLOBALS['flag_seen_during_purge'] = file_exists( migrate_lift_private_dir( 'cache-purge.flag' ) );
+		}
+	` + REQUIRE + `
+		Migrate_Lift_Cache_Compat::schedule_deferred_purge();
+		$scheduled = file_exists( migrate_lift_private_dir( 'cache-purge.flag' ) );
+		Migrate_Lift_Cache_Compat::maybe_run_deferred_purge();
+		Migrate_Lift_Cache_Compat::maybe_run_deferred_purge();
+		echo json_encode( array(
+			'scheduled' => $scheduled,
+			'seen'      => $GLOBALS['flag_seen_during_purge'],
+			'left'      => file_exists( migrate_lift_private_dir( 'cache-purge.flag' ) ),
+			'log'       => $GLOBALS['ml_log'],
+		) );
+	` );
+	assert.equal( r.scheduled, true );
+	assert.equal( r.seen, false, 'flag removed before purging' );
+	assert.equal( r.left, false );
+	assert.equal( r.log.length, 1, 'logged once' );
+	assert.equal( r.log[ 0 ][ 0 ], 'cache_purge' );
+	assert.match( r.log[ 0 ][ 1 ], /W3 Total Cache/ );
+} );
+
+test( 'server_specific_paths: drop-ins and generated configs are server-specific', { skip }, () => {
+	const yes = [ 'object-cache.php', 'advanced-cache.php', 'db.php', '.litespeed_conf.dat', 'wp-rocket-config/example.com.php', 'wp-rocket-config', 'breeze-config/x.php' ];
+	const no = [ 'plugins/wp-rocket/inc/x.php', 'uploads/object-cache.php', 'themes/db.php', 'wp-rocket-config-old/a.php' ];
+	const r = runPhp( php, PRELUDE + REQUIRE + `
+		$out = array();
+		foreach ( ${ JSON.stringify( [ ...yes, ...no ] ) } as $p ) { $out[ $p ] = Migrate_Lift_Cache_Compat::is_server_specific( $p ); }
+		echo json_encode( $out );
+	` );
+	for ( const p of yes ) {
+		assert.equal( r[ p ], true, `${ p } is server-specific` );
+	}
+	for ( const p of no ) {
+		assert.equal( r[ p ], false, `${ p } is not server-specific` );
+	}
+} );
+
+test( 'nocache_defines_donotcachepage', { skip }, () => {
+	const r = runPhp( php, PRELUDE + REQUIRE + `
+		Migrate_Lift_Cache_Compat::send_nocache();
+		echo json_encode( array( 'defined' => defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE, 'calls' => $GLOBALS['ml_calls'] ) );
+	` );
+	assert.equal( r.defined, true );
+	assert.equal( r.calls[ 'action:litespeed_control_set_nocache' ], 1 );
+} );
